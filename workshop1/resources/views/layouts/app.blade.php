@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>@yield('title', 'Training Institute')</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+</head>
+
+<body>
+
+<nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
+
+    <div class="container">
+
+        <a class="navbar-brand" href="/">
+            Training Institute
+        </a>
+
+        <div class="navbar-nav ms-auto align-items-center">
+
+            @guest
+
+                <a class="nav-link" href="{{ route('register') }}">
+                    Register
+                </a>
+
+                <a class="nav-link" href="{{ route('login') }}">
+                    Login
+                </a>
+
+            @endguest
+
+            @auth
+
+                <a class="nav-link" href="{{ route('courses.index') }}">
+                    Courses
+                </a>
+
+                <a class="nav-link" href="{{ route('students.index') }}">
+                    Students
+                </a>
+
+                <span class="navbar-text text-white mx-3">
+                    {{ Auth::user()->name }}
+
+                    ({{ Auth::user()->role }})
+                </span>
+
+                <form action="{{ route('logout') }}" method="POST">
+
+                    @csrf
+
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        Logout
+                    </button>
+
+                </form>
+
+            @endauth
+
+        </div>
+
+    </div>
+
+</nav>
+
+<main class="container">
+
+    @if (session('success'))
+
+        <div class="alert alert-success">
+            {{ session('success') }}
+        </div>
+
+    @endif
+
+    @if ($errors->any() && !request()->routeIs('login', 'register'))
+        <div class="alert alert-danger">
+            Please check the form for errors.
+        </div>
+    @endif
+
+    @yield('content')
+
+</main>
+
+</body>
+
+</html>
