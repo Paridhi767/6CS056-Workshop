@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -6,20 +5,14 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\StudentController;
 use Illuminate\Support\Facades\Route;
 
-
-// Home route
 Route::get('/', function () {
-
     if (auth()->check()) {
         return redirect()->route('courses.index');
     }
 
     return redirect()->route('login');
-
 });
 
-
-// Guest routes
 Route::middleware('guest')->group(function () {
 
     Route::get('/login', [AuthController::class, 'showLogin'])
@@ -36,14 +29,10 @@ Route::middleware('guest')->group(function () {
 
 });
 
-
-// Authenticated routes
 Route::middleware('auth')->group(function () {
 
-    // Logout
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
-
 
     // Course search route
     Route::get(
@@ -51,19 +40,15 @@ Route::middleware('auth')->group(function () {
         [CourseController::class, 'search']
     )->name('courses.search');
 
-
     // Student data route
     Route::get(
         '/students/data',
         [StudentController::class, 'data']
     )->name('students.data');
 
-
-    // Course resource routes
+    // Resource routes
     Route::resource('courses', CourseController::class);
 
-
-    // Student resource routes
     Route::resource('students', StudentController::class);
 
 });

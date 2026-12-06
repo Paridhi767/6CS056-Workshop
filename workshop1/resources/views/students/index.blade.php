@@ -1,24 +1,22 @@
-
 @extends('layouts.app')
-
 @section('title', 'Students')
 
 @section('content')
 
-    <!-- Student heading -->
     <div class="d-flex justify-content-between align-items-center mb-3">
 
         <h1 class="h3 mb-0">Students</h1>
 
-        <a href="{{ route('students.create') }}" class="btn btn-primary">
+        <a href="{{ route('students.create') }}"
+           class="btn btn-primary">
             + Add Student
         </a>
 
     </div>
 
 
-    <!-- Student search -->
-    <div class="form-group mb-3">
+    <!-- Student Search -->
+    <div class="mb-3">
 
         <label for="student-search" class="form-label">
             Search Students
@@ -34,7 +32,7 @@
     </div>
 
 
-    <!-- Student table -->
+    <!-- Student Table -->
     <div class="table-responsive">
 
         <table class="table table-striped align-middle">
@@ -51,7 +49,7 @@
 
                     <th>Phone</th>
 
-                    <th>Date of birth</th>
+                    <th>Date of Birth</th>
 
                     <th class="text-end">Actions</th>
 
@@ -60,10 +58,9 @@
             </thead>
 
 
-            <!-- JavaScript will insert students here -->
             <tbody id="student-table-body">
 
-                {{-- Students will be loaded using Fetch API --}}
+                <!-- Students will be loaded using Fetch API -->
 
             </tbody>
 
@@ -72,8 +69,9 @@
     </div>
 
 
-    <!-- Pagination controls -->
-    <div id="student-pagination" class="d-flex align-items-center gap-3 mt-3">
+    <!-- Pagination Controls -->
+    <div id="student-pagination"
+         class="d-flex justify-content-between align-items-center mt-3">
 
         <button
             type="button"
@@ -101,366 +99,401 @@
 
     </div>
 
-
-    <!-- Student JavaScript -->
-    <script>
+@endsection
 
 
-        // ==========================================
-        // 1. STUDENT PAGINATION STATE
-        // ==========================================
+@section('scripts')
 
-        let currentStudentPage = 1;
+<script>
 
-        let lastStudentPage = 1;
+    // Pagination state variables
 
-        let studentController = null;
+    let currentStudentPage = 1;
 
-        let studentSearchTimeout = null;
+    let lastStudentPage = 1;
+
+    let studentController = null;
+
+    let studentSearchTimeout;
 
 
+    // Get HTML elements
 
-        // ==========================================
-        // 2. ESCAPE HTML
-        // ==========================================
+    const studentSearch = document.querySelector('#student-search');
 
-        function escapeHtml(value) {
+    const studentTableBody = document.querySelector('#student-table-body');
 
-            return String(value ?? '').replace(/[&<>"']/g, character => ({
+    const previousButton = document.querySelector('#student-previous');
 
+    const nextButton = document.querySelector('#student-next');
+
+
+    // Escape HTML to prevent unsafe HTML insertion
+
+    function escapeStudentHTML(value) {
+
+        return String(value ?? '').replace(/[&<>"']/g, function(character) {
+
+            const entities = {
                 '&': '&amp;',
                 '<': '&lt;',
                 '>': '&gt;',
                 '"': '&quot;',
                 "'": '&#039;'
+            };
 
-            })[character]);
+            return entities[character];
 
-        }
+        });
 
-
-
-        // ==========================================
-        // 3. LOAD STUDENTS USING FETCH API
-        // ==========================================
-
-        async function loadStudents(page = 1) {
-
-            // Get search input value.
-            const search = document
-                .querySelector('#student-search')
-                .value
-                .trim();
+    }
 
 
-            // Abort previous request.
-            if (studentController) {
+    // Load students using Fetch API
 
-                studentController.abort();
+    async function loadStudents(page = 1) {
 
-            }
+        // Abort previous request
 
+        if (studentController) {
 
-            // Create new AbortController.
-            studentController = new AbortController();
-
-
-            try {
-
-                // Build URL parameters.
-                const params = new URLSearchParams({
-
-                    page: page,
-
-                    search: search
-
-                });
-
-
-                // Build request URL.
-                const url = `{{ route('students.data') }}?${params.toString()}`;
-
-
-                // Send Fetch request.
-                const response = await fetch(url, {
-
-                    signal: studentController.signal,
-
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-
-                });
-
-
-                // Check whether request was successful.
-                if (!response.ok) {
-
-                    throw new Error('Failed to load students.');
-
-                }
-
-
-                // Convert response to JSON.
-                const data = await response.json();
-
-
-                // Display students.
-                const studentTableRows = renderStudents(data);
-
-
-                document.querySelector('#student-table-body').innerHTML =
-                    studentTableRows;
-
-
-                // Update pagination state.
-                currentStudentPage = data.current_page;
-
-                lastStudentPage = data.last_page;
-
-
-                // Update pagination controls.
-                updateStudentPagination(
-
-                    currentStudentPage,
-
-                    lastStudentPage
-
-                );
-
-
-            } catch (error) {
-
-                // Ignore cancelled requests.
-                if (error.name === 'AbortError') {
-
-                    return;
-
-                }
-
-
-                // Handle genuine errors.
-                console.error('Student loading error:', error);
-
-
-                document.querySelector('#student-table-body').innerHTML = `
-
-                    <tr>
-
-                        <td colspan="6" class="text-center text-danger">
-
-                            Unable to load students. Please try again.
-
-                        </td>
-
-                    </tr>
-
-                `;
-
-            }
+            studentController.abort();
 
         }
 
 
+        // Create new AbortController
 
-        // ==========================================
-        // 4. RENDER STUDENTS
-        // ==========================================
-
-        function renderStudents(data) {
-
-            let studentTableRows = '';
+        studentController = new AbortController();
 
 
-            // Check whether students exist.
-            if (data.students.length === 0) {
+        // Get search value
 
-                return `
-
-                    <tr>
-
-                        <td colspan="6" class="text-center text-muted">
-
-                            No students found.
-
-                        </td>
-
-                    </tr>
-
-                `;
-
-            }
+        const search = studentSearch.value;
 
 
-            // Create a row for each student.
-            data.students.forEach(student => {
+        // Build URL parameters
 
-                studentTableRows += `
+        const params = new URLSearchParams();
 
-                    <tr>
+        params.append('search', search);
 
-                        <td>${student.id}</td>
+        params.append('page', page);
 
-                        <td>${escapeHtml(student.name)}</td>
 
-                        <td>${escapeHtml(student.email)}</td>
+        // Build request URL
 
-                        <td>${escapeHtml(student.phone)}</td>
+        const url = `{{ route('students.data') }}?${params.toString()}`;
 
-                        <td>${escapeHtml(student.date_of_birth)}</td>
 
-                        <td class="text-end">
+        try {
 
-                            <a
-                                href="/students/${student.id}"
-                                class="btn btn-sm btn-info"
-                            >
-                                View
-                            </a>
+            // Send Fetch request
 
-                            <a
-                                href="/students/${student.id}/edit"
-                                class="btn btn-sm btn-warning"
-                            >
-                                Edit
-                            </a>
+            const response = await fetch(url, {
 
-                        </td>
+                headers: {
+                    'Accept': 'application/json'
+                },
 
-                    </tr>
-
-                `;
+                signal: studentController.signal
 
             });
 
+
+            // Check response status
+
+            if (!response.ok) {
+
+                throw new Error('Failed to load students.');
+
+            }
+
+
+            // Convert response to JSON
+
+            const data = await response.json();
+
+
+            // Render students
+
+            studentTableBody.innerHTML = renderStudents(data);
+
+
+            // Update pagination state
+
+            currentStudentPage = data.current_page;
+
+            lastStudentPage = data.last_page;
+
+
+            // Update pagination buttons
+
+            updateStudentPagination(
+                currentStudentPage,
+                lastStudentPage
+            );
+
+
+        } catch (error) {
+
+            // Ignore cancelled requests
+
+            if (error.name === 'AbortError') {
+
+                return;
+
+            }
+
+
+            // Handle genuine errors
+
+            console.error('Student loading error:', error);
+
+            studentTableBody.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6"
+                        class="text-center text-danger">
+
+                        Unable to load students. Please try again.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+    }
+
+
+    // Render student table rows
+
+    function renderStudents(data) {
+
+        let studentTableRows = '';
+
+
+        // Check if students exist
+
+        if (data.students.length === 0) {
+
+            studentTableRows = `
+
+                <tr>
+
+                    <td colspan="6"
+                        class="text-center text-muted">
+
+                        No students found.
+
+                    </td>
+
+                </tr>
+
+            `;
 
             return studentTableRows;
 
         }
 
 
+        // Loop through students
 
-        // ==========================================
-        // 5. UPDATE PAGINATION
-        // ==========================================
+        data.students.forEach(student => {
 
-        function updateStudentPagination(
-            currentStudentPage,
-            lastStudentPage
-        ) {
+            const id = escapeStudentHTML(student.id);
 
-            const previousButton = document.querySelector(
-                '#student-previous'
-            );
+            const name = escapeStudentHTML(student.name);
 
+            const email = escapeStudentHTML(student.email);
 
-            const nextButton = document.querySelector(
-                '#student-next'
-            );
+            const phone = escapeStudentHTML(student.phone);
 
+            // Format date as DD Mon YYYY
+            const rawDate = student.date_of_birth
+                ? String(student.date_of_birth).substring(0, 10)
+                : '';
 
-            const pageLabel = document.querySelector(
-                '#student-page'
-            );
+            let formattedDate = '';
 
+            if (rawDate) {
 
-            // Disable Previous on first page.
-            previousButton.disabled = currentStudentPage === 1;
+                const dateParts = rawDate.split('-');
 
+                const date = new Date(
+                    Number(dateParts[0]),
+                    Number(dateParts[1]) - 1,
+                    Number(dateParts[2])
+                );
 
-            // Disable Next on last page.
-            nextButton.disabled = currentStudentPage === lastStudentPage;
+                formattedDate = date.toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                });
 
-
-            // Display current page.
-            pageLabel.textContent =
-                `Page ${currentStudentPage} of ${lastStudentPage}`;
-
-        }
+            }
 
 
+            studentTableRows += `
 
-        // ==========================================
-        // 6. INITIAL PAGE LOAD
-        // ==========================================
+                <tr>
 
-        document.addEventListener('DOMContentLoaded', function() {
+                    <td>${id}</td>
 
-            // Load first page of students.
-            loadStudents(1);
+                    <td>${name}</td>
+
+                    <td>${email}</td>
+
+                    <td>${phone}</td>
+
+                    <td>${escapeStudentHTML(formattedDate)}</td>
+
+                    <td class="text-end">
+
+                        <a href="/students/${id}"
+                           class="btn btn-sm btn-info">
+
+                            View
+
+                        </a>
+
+
+                        <a href="/students/${id}/edit"
+                           class="btn btn-sm btn-warning">
+
+                            Edit
+
+                        </a>
+
+
+                        <form
+                            action="/students/${id}"
+                            method="POST"
+                            class="d-inline"
+                            onsubmit="return confirm('Delete this student?');"
+                        >
+
+                            <input
+                                type="hidden"
+                                name="_token"
+                                value="${document.querySelector('meta[name=csrf-token]').content}"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="_method"
+                                value="DELETE"
+                            >
+
+                            <button class="btn btn-sm btn-danger">
+
+                                Delete
+
+                            </button>
+
+                        </form>
+
+                    </td>
+
+                </tr>
+
+            `;
 
         });
 
 
+        return studentTableRows;
 
-        // ==========================================
-        // 7. NEXT BUTTON
-        // ==========================================
-
-        document
-            .querySelector('#student-next')
-            .addEventListener('click', function() {
+    }
 
 
-                // Check whether another page exists.
-                if (currentStudentPage < lastStudentPage) {
+    // Update pagination controls
 
-                    // Load next page.
-                    loadStudents(currentStudentPage + 1);
+    function updateStudentPagination(
+        currentStudentPage,
+        lastStudentPage
+    ) {
 
-                }
+        // Disable Previous on first page
 
-            });
-
-
-
-        // ==========================================
-        // 8. PREVIOUS BUTTON
-        // ==========================================
-
-        document
-            .querySelector('#student-previous')
-            .addEventListener('click', function() {
+        previousButton.disabled = currentStudentPage === 1;
 
 
-                // Check whether we are beyond page 1.
-                if (currentStudentPage > 1) {
+        // Disable Next on last page
 
-                    // Load previous page.
-                    loadStudents(currentStudentPage - 1);
-
-                }
-
-            });
+        nextButton.disabled = currentStudentPage === lastStudentPage;
 
 
+        // Display current page
 
-        // ==========================================
-        // 9. DEBOUNCED STUDENT SEARCH
-        // ==========================================
+        document.querySelector('#student-page').textContent =
 
-        document
-            .querySelector('#student-search')
-            .addEventListener('input', function() {
+            `Page ${currentStudentPage} of ${lastStudentPage}`;
 
-
-                // Clear previous timer.
-                clearTimeout(studentSearchTimeout);
+    }
 
 
-                // Start new timer.
-                studentSearchTimeout = setTimeout(() => {
+    // Load first page when page opens
+
+    document.addEventListener('DOMContentLoaded', function() {
+
+        loadStudents(1);
+
+    });
 
 
-                    // Search always starts from page 1.
-                    loadStudents(1);
+    // Next button
+
+    nextButton.addEventListener('click', function() {
+
+        if (currentStudentPage < lastStudentPage) {
+
+            loadStudents(currentStudentPage + 1);
+
+        }
+
+    });
 
 
-                }, 400);
+    // Previous button
 
-            });
+    previousButton.addEventListener('click', function() {
+
+        if (currentStudentPage > 1) {
+
+            loadStudents(currentStudentPage - 1);
+
+        }
+
+    });
 
 
-    </script>
+    // Debounced student search
+
+    studentSearch.addEventListener('input', function() {
+
+        // Cancel previous timeout
+
+        clearTimeout(studentSearchTimeout);
+
+
+        // Start a new timeout
+
+        studentSearchTimeout = setTimeout(function() {
+
+            // Searching always starts from page 1
+
+            loadStudents(1);
+
+        }, 300);
+
+    });
+
+</script>
 
 @endsection
