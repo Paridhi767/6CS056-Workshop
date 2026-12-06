@@ -26,26 +26,65 @@ class CourseController extends Controller
         ];
     }
 
+
     // Display courses
     public function index(Request $request)
     {
         if ($request->user()->role === 'admin') {
 
-            // Admin can see all courses
-            $courses = Course::latest()->paginate(10);
+            // Admin can see all courses.
+            $courses = Course::latest()->get();
 
         } else {
 
-            // Regular user sees only their courses
+            // Normal users can see only their own courses.
             $courses = $request->user()
                 ->courses()
                 ->latest()
-                ->paginate(10);
+                ->get();
 
         }
 
         return view('courses.index', compact('courses'));
     }
+
+
+    // Search courses using Fetch API
+    public function search(Request $request)
+    {
+        // Get search term from request.
+        $search = trim($request->input('search', ''));
+
+        // Check logged-in user.
+        $user = $request->user();
+
+        // Build course query.
+        if ($user->role === 'admin') {
+
+            // Admin searches all courses.
+            $query = Course::query();
+
+        } else {
+
+            // Normal users search only their own courses.
+            $query = $user->courses();
+
+        }
+
+        // Search courses by name.
+        if ($search !== '') {
+
+            $query->where('name', 'like', '%' . $search . '%');
+
+        }
+
+        // Retrieve matching courses.
+        $courses = $query->latest()->get();
+
+        // Return results as JSON.
+        return response()->json($courses);
+    }
+
 
     // Display create form
     public function create()
@@ -53,28 +92,30 @@ class CourseController extends Controller
         return view('courses.create');
     }
 
+
     // Store new course
     public function store(Request $request)
-{
-    $data = $request->validate($this->rules());
+    {
+        $data = $request->validate($this->rules());
 
-    $data['is_active'] = $request->boolean('is_active');
+        $data['is_active'] = $request->boolean('is_active');
 
-    $request->user()->courses()->create($data);
+        $request->user()->courses()->create($data);
 
-    return redirect()
-        ->route('courses.index')
-        ->with('success', 'Course created successfully.');
-}
+        return redirect()
+            ->route('courses.index')
+            ->with('success', 'Course created successfully.');
+    }
+
 
     // Display one course
     public function show(Course $course)
     {
-        // Check permission
         Gate::authorize('manage-course', $course);
 
         return view('courses.show', compact('course'));
     }
+
 
     // Display edit form
     public function edit(Course $course)
@@ -83,6 +124,7 @@ class CourseController extends Controller
 
         return view('courses.edit', compact('course'));
     }
+
 
     // Update course
     public function update(Request $request, Course $course)
@@ -95,9 +137,11 @@ class CourseController extends Controller
 
         $course->update($data);
 
-        return redirect()->route('courses.index')
+        return redirect()
+            ->route('courses.index')
             ->with('success', 'Course updated successfully.');
     }
+
 
     // Delete course
     public function destroy(Course $course)
@@ -106,7 +150,8 @@ class CourseController extends Controller
 
         $course->delete();
 
-        return redirect()->route('courses.index')
+        return redirect()
+            ->route('courses.index')
             ->with('success', 'Course deleted successfully.');
     }
 }
